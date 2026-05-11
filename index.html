@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SignLearn 3D — Learn Sign Language Through Motion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #020408;
+  --bg2: #060d18;
+  --surface: rgba(255,255,255,0.04);
+  --surface-hover: rgba(255,255,255,0.07);
+  --border: rgba(100,160,255,0.12);
+  --border-glow: rgba(100,160,255,0.3);
+  --blue: #3b82f6;
+  --blue-bright: #60a5fa;
+  --purple: #8b5cf6;
+  --purple-bright: #a78bfa;
+  --cyan: #06b6d4;
+  --pink: #ec4899;
+  --text: #e8f0fe;
+  --text-muted: #6b7fa3;
+  --text-dim: #3d4f6e;
+  --glow-blue: 0 0 60px rgba(59,130,246,0.3), 0 0 120px rgba(59,130,246,0.1);
+  --glow-purple: 0 0 60px rgba(139,92,246,0.3), 0 0 120px rgba(139,92,246,0.1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  line-height: 1.6;
+}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--blue); border-radius: 2px; }
+
+/* ─── NOISE OVERLAY ─── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+/* ─── NAV ─── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 900;
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(2,4,8,0.7);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 1.25rem;
+  background: linear-gradient(135deg, var(--blue-bright), var(--purple-bright));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.02em;
+}
+
+.nav-links {
+  display: flex;
+  gap: 2rem;
+  list-style: none;
+}
+
+.nav-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: color 0.2s;
+  letter-spacing: 0.02em;
+}
+
+.nav-links a:hover { color: var(--blue-bright); }
+
+.nav-cta {
+  padding: 0.5rem 1.25rem;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  color: white !important;
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.nav-cta:hover { opacity: 0.85; transform: translateY(-1px); }
+
+/* ─── HERO ─── */
+#hero {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 8rem 2rem 4rem;
+  overflow: hidden;
+}
+
+.hero-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+.orb1 {
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(59,130,246,0.18) 0%, transparent 70%);
+  top: -100px; left: -100px;
+  animation: floatOrb 8s ease-in-out infinite;
+}
+
+.orb2 {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%);
+  bottom: -50px; right: -100px;
+  animation: floatOrb 10s ease-in-out infinite reverse;
+}
+
+.orb3 {
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(6,182,212,0.12) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  animation: floatOrb 6s ease-in-out infinite 2s;
+}
+
+@keyframes floatOrb {
+  0%, 100% { transform: translate(0,0); }
+  50% { transform: translate(30px, -30px); }
+}
+
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+  background-size: 60px 60px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 100%);
+}
+
+.hero-content {
+  position: relative;
+  text-align: center;
+  max-width: 900px;
+  z-index: 2;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 1rem;
+  border-radius: 100px;
+  border: 1px solid var(--border-glow);
+  background: rgba(59,130,246,0.08);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blue-bright);
+  margin-bottom: 2rem;
+  animation: fadeInUp 0.8s ease both;
+}
+
+.badge-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--blue-bright);
+  animation: pulse 2s ease infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+
+h1 {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  margin-bottom: 1.5rem;
+  animation: fadeInUp 0.8s ease 0.1s both;
+}
+
+.h1-gradient {
+  background: linear-gradient(135deg, #ffffff 0%, var(--blue-bright) 40%, var(--purple-bright) 70%, #ffffff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-size: 200% 200%;
+  animation: gradientShift 4s ease infinite;
+}
+
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.hero-sub {
+  font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+  color: var(--text-muted);
+  max-width: 600px;
+  margin: 0 auto 2.5rem;
+  font-weight: 300;
+  line-height: 1.7;
+  animation: fadeInUp 0.8s ease 0.2s both;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  animation: fadeInUp 0.8s ease 0.3s both;
+}
+
+.btn-primary {
+  padding: 0.875rem 2rem;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  color: white;
+  font-weight: 600;
+  font-size: 0.95rem;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(59,130,246,0.3);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(59,130,246,0.4);
+}
+
+.btn-ghost {
+  padding: 0.875rem 2rem;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.95rem;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background 0.2s, border-color 0.2s;
+  backdrop-filter: blur(10px);
+}
+
+.btn-ghost:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-glow);
+}
+
+.hero-stats {
+  display: flex;
+  gap: 3rem;
+  justify-content: center;
+  margin-top: 4rem;
+  animation: fadeInUp 0.8s ease 0.4s both;
+  padding-top: 3rem;
+  border-top: 1px solid var(--border);
+}
+
+.stat-item { text-align: center; }
+
+.stat-num {
+  font-family: 'Syne', sans-serif;
+  font-size: 2rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--blue-bright), var(--purple-bright));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 0.25rem;
+}
+
+/* ─── SECTIONS ─── */
+section {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.section-full {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.section-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--blue-bright);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.section-label::before {
+  content: '';
+  width: 24px; height: 1px;
+  background: var(--blue-bright);
+}
+
+h2 {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  margin-bottom: 1.25rem;
+}
+
+.section-desc {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  max-width: 560px;
+  line-height: 1.7;
+  font-weight: 300;
+}
+
+/* GLASS CARD */
+.glass-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  backdrop-filter: blur(20px);
+  transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+}
+
+.glass-card:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-4px);
+  box-shadow: var(--glow-blue);
+}
+
+/* ─── PROBLEM ─── */
+#problem {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.problem-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 3.5rem;
+}
+
+.problem-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.problem-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(239,68,68,0.05) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.problem-card:hover {
+  border-color: rgba(239,68,68,0.3);
+  transform: translateY(-3px);
+}
+
+.problem-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  background: rgba(239,68,68,0.1);
+  border: 1px solid rgba(239,68,68,0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.problem-card h3 {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  color: #fff;
+}
+
+.problem-card p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+/* ─── SOLUTION ─── */
+#solution {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.solution-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4rem;
+  align-items: center;
+  margin-top: 3.5rem;
+}
+
+.solution-visual {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.solution-visual::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(59,130,246,0.08) 0%, transparent 70%);
+}
+
+.hand-3d-demo {
+  position: relative;
+  z-index: 2;
+}
+
+.hand-svg {
+  width: 200px;
+  animation: handFloat 3s ease-in-out infinite;
+  filter: drop-shadow(0 0 30px rgba(59,130,246,0.4));
+}
+
+@keyframes handFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-15px) rotate(3deg); }
+}
+
+.solution-points {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.solution-point {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+
+.point-icon {
+  width: 40px; height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(139,92,246,0.2));
+  border: 1px solid var(--border-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.point-text h4 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 0.35rem;
+}
+
+.point-text p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* ─── FEATURES ─── */
+#features {
+  padding: 6rem 0;
+  background: linear-gradient(180deg, transparent, rgba(59,130,246,0.03), transparent);
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-top: 3.5rem;
+}
+
+.feature-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+  cursor: default;
+}
+
+.feature-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--blue), var(--purple));
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.feature-card:hover::after { opacity: 1; }
+.feature-card:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.3), 0 0 60px rgba(59,130,246,0.1);
+}
+
+.feature-icon {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.feature-icon.blue { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2); }
+.feature-icon.purple { background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2); }
+.feature-icon.cyan { background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.2); }
+
+.feature-card h3 {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.feature-card p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+/* ─── HOW IT WORKS ─── */
+#how-it-works {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.flow-steps {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  margin-top: 4rem;
+  position: relative;
+}
+
+.flow-steps::before {
+  content: '';
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  right: 28px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-glow), var(--border-glow), var(--border-glow), transparent);
+  z-index: 0;
+}
+
+.flow-step {
+  flex: 1;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.step-circle {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--blue-bright);
+  margin: 0 auto 1.25rem;
+  box-shadow: 0 0 20px rgba(59,130,246,0.2);
+  transition: all 0.3s;
+}
+
+.flow-step:hover .step-circle {
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  color: white;
+  box-shadow: 0 0 30px rgba(59,130,246,0.4);
+  border-color: transparent;
+}
+
+.step-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.step-desc {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  padding: 0 0.5rem;
+}
+
+/* ─── DEV PROCESS ─── */
+#dev-process {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.dev-phases {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-top: 3.5rem;
+}
+
+.phase-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.phase-card:hover {
+  border-color: var(--border-glow);
+  box-shadow: var(--glow-blue);
+}
+
+.phase-tag {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 100px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+}
+
+.phase-tag.alpha { background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); }
+.phase-tag.beta { background: rgba(59,130,246,0.15); color: var(--blue-bright); border: 1px solid rgba(59,130,246,0.3); }
+.phase-tag.final { background: rgba(34,197,94,0.15); color: #22c55e; border: 1px solid rgba(34,197,94,0.3); }
+
+.phase-card h3 {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+}
+
+.phase-items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.phase-items li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.phase-items li::before {
+  content: '';
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--blue-bright);
+  flex-shrink: 0;
+}
+
+/* ─── ADVANCED FUNCTIONALITY ─── */
+#advanced {
+  padding: 6rem 0;
+  background: linear-gradient(180deg, transparent, rgba(139,92,246,0.03), transparent);
+}
+
+.adv-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin: 3.5rem 0 2rem;
+  flex-wrap: wrap;
+}
+
+.adv-tab {
+  padding: 0.5rem 1.25rem;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.adv-tab.active,
+.adv-tab:hover {
+  background: rgba(59,130,246,0.1);
+  border-color: var(--border-glow);
+  color: var(--blue-bright);
+}
+
+.adv-panel {
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+
+.adv-panel.active { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.code-block {
+  background: rgba(0,0,0,0.6);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  color: #a8b4c8;
+  overflow-x: auto;
+}
+
+.code-keyword { color: #a78bfa; }
+.code-string { color: #34d399; }
+.code-comment { color: #4b5a70; font-style: italic; }
+.code-func { color: #60a5fa; }
+.code-num { color: #f59e0b; }
+
+.adv-explanation h3 {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+}
+
+.adv-explanation p {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.7;
+  margin-bottom: 1rem;
+}
+
+.adv-points {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.adv-point {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.875rem;
+}
+
+.adv-point-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+.adv-point-text { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
+
+.adv-point-text strong { color: var(--text); }
+
+/* ─── BEFORE/AFTER ─── */
+#before-after {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.ba-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 3.5rem;
+}
+
+.ba-card {
+  border-radius: 20px;
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.ba-card.before {
+  background: rgba(239,68,68,0.04);
+  border: 1px solid rgba(239,68,68,0.15);
+}
+
+.ba-card.after {
+  background: rgba(34,197,94,0.04);
+  border: 1px solid rgba(34,197,94,0.15);
+}
+
+.ba-label {
+  display: inline-block;
+  padding: 0.25rem 0.875rem;
+  border-radius: 100px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+}
+
+.ba-card.before .ba-label { background: rgba(239,68,68,0.15); color: #f87171; }
+.ba-card.after .ba-label { background: rgba(34,197,94,0.15); color: #4ade80; }
+
+.ba-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+}
+
+.ba-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ba-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.ba-card.before .ba-list li::before { content: '✕'; color: #f87171; font-weight: 700; flex-shrink: 0; }
+.ba-card.after .ba-list li::before { content: '✓'; color: #4ade80; font-weight: 700; flex-shrink: 0; }
+
+/* ─── SPONSORS / FEEDBACK ─── */
+#sponsors {
+  padding: 6rem 0;
+  background: linear-gradient(180deg, transparent, rgba(59,130,246,0.02), transparent);
+}
+
+.sponsor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 3.5rem;
+}
+
+.video-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.video-card:hover {
+  border-color: var(--border-glow);
+  box-shadow: var(--glow-blue);
+}
+
+.video-wrapper {
+  position: relative;
+  padding-bottom: 56.25%;
+  height: 0;
+  background: #000;
+}
+
+.video-wrapper iframe {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  border: none;
+}
+
+.video-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(59,130,246,0.05), rgba(139,92,246,0.05));
+  gap: 1rem;
+  cursor: pointer;
+}
+
+.video-play {
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  box-shadow: 0 0 30px rgba(59,130,246,0.4);
+  transition: transform 0.2s;
+}
+
+.video-placeholder:hover .video-play { transform: scale(1.1); }
+
+.video-placeholder p {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.video-meta {
+  padding: 1.25rem;
+}
+
+.video-meta h4 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.video-meta p { color: var(--text-muted); font-size: 0.8rem; }
+
+/* TESTIMONIALS */
+.testimonials {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  margin-top: 3rem;
+}
+
+.testimonial {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.5rem;
+  transition: all 0.3s;
+}
+
+.testimonial:hover { border-color: var(--border-glow); transform: translateY(-2px); }
+
+.testimonial-text {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  margin-bottom: 1.25rem;
+  font-style: italic;
+}
+
+.testimonial-author {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.avatar.a { background: linear-gradient(135deg, var(--blue), var(--purple)); }
+.avatar.b { background: linear-gradient(135deg, var(--cyan), var(--blue)); }
+.avatar.c { background: linear-gradient(135deg, var(--purple), var(--pink)); }
+
+.author-name { font-weight: 600; font-size: 0.875rem; }
+.author-role { color: var(--text-muted); font-size: 0.75rem; }
+
+.stars { color: #f59e0b; font-size: 0.75rem; margin-bottom: 0.75rem; }
+
+/* ─── SOCIAL IMPACT ─── */
+#impact {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.impact-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-top: 3.5rem;
+}
+
+.impact-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  text-align: center;
+  transition: all 0.3s;
+}
+
+.impact-stat:hover {
+  border-color: var(--border-glow);
+  transform: translateY(-3px);
+}
+
+.impact-num {
+  font-family: 'Syne', sans-serif;
+  font-size: 2.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--blue-bright), var(--purple-bright));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.impact-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.impact-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 3rem;
+}
+
+.impact-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  transition: all 0.3s;
+}
+
+.impact-card:hover { border-color: var(--border-glow); }
+
+.impact-card h3 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+}
+
+.impact-card p { color: var(--text-muted); font-size: 0.875rem; line-height: 1.7; }
+
+/* ─── FUTURE ─── */
+#future {
+  padding: 6rem 0;
+  background: linear-gradient(180deg, transparent, rgba(139,92,246,0.03), transparent);
+}
+
+.future-phases {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-top: 3.5rem;
+}
+
+.future-phase {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 2rem;
+  transition: all 0.3s;
+  position: relative;
+}
+
+.future-phase:hover { border-color: var(--border-glow); transform: translateY(-4px); box-shadow: var(--glow-purple); }
+
+.phase-num {
+  font-family: 'Syne', sans-serif;
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--blue-bright), var(--purple-bright));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 0.75rem;
+}
+
+.future-phase h3 {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+.future-phase ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.future-phase li {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.future-phase li::before { content: '→'; color: var(--blue-bright); flex-shrink: 0; }
+
+/* ─── REFLECTION ─── */
+#reflection {
+  padding: 6rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.reflection-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 3.5rem;
+}
+
+.reflection-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+}
+
+.reflection-card h3 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reflection-card p { color: var(--text-muted); font-size: 0.875rem; line-height: 1.7; }
+
+.team-section {
+  margin-top: 3rem;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.team-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.75rem;
+  text-align: center;
+  transition: all 0.3s;
+}
+
+.team-card:hover { border-color: var(--border-glow); transform: translateY(-3px); }
+
+.team-avatar {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  margin: 0 auto 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Syne', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.ta-1 { background: linear-gradient(135deg, var(--blue), var(--purple)); }
+.ta-2 { background: linear-gradient(135deg, var(--purple), var(--pink)); }
+.ta-3 { background: linear-gradient(135deg, var(--cyan), var(--blue)); }
+
+.team-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; margin-bottom: 0.25rem; }
+.team-role { color: var(--text-muted); font-size: 0.8rem; }
+
+/* ─── FOOTER ─── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 3rem 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.footer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 3rem;
+  margin-bottom: 3rem;
+}
+
+.footer-brand p {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  max-width: 280px;
+  line-height: 1.6;
+  margin-top: 0.75rem;
+}
+
+.footer-links-group h4 {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  color: var(--text);
+}
+
+.footer-links-group a {
+  display: block;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+  transition: color 0.2s;
+}
+
+.footer-links-group a:hover { color: var(--blue-bright); }
+
+.footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.footer-tech {
+  display: flex;
+  gap: 1rem;
+}
+
+.tech-tag {
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* ─── ANIMATIONS ─── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ─── DIVIDER ─── */
+.section-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+  margin: 0 2rem;
+}
+
+/* ─── GLOW LINE ─── */
+.glow-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--blue), var(--purple), transparent);
+  margin: 0;
+  opacity: 0.4;
+}
+
+/* ─── RESPONSIVE ─── */
+@media (max-width: 900px) {
+  .problem-grid, .features-grid, .dev-phases, .future-phases { grid-template-columns: 1fr 1fr; }
+  .solution-layout, .ba-container, .sponsor-grid, .adv-panel.active, .reflection-layout { grid-template-columns: 1fr; }
+  .testimonials, .team-grid { grid-template-columns: 1fr 1fr; }
+  .impact-grid { grid-template-columns: 1fr 1fr; }
+  .flow-steps { flex-direction: column; }
+  .flow-steps::before { display: none; }
+  .hero-stats { gap: 1.5rem; }
+  .footer-top { flex-direction: column; }
+  .nav-links { display: none; }
+}
+
+@media (max-width: 600px) {
+  .problem-grid, .features-grid, .dev-phases, .future-phases, .testimonials, .team-grid, .impact-grid, .impact-content { grid-template-columns: 1fr; }
+}
+
+/* ─── INTERACTIVE GESTURE DEMO ─── */
+.gesture-showcase {
+  margin-top: 3rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 2.5rem;
+  text-align: center;
+}
+
+.gesture-grid-demo {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.gesture-item {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.5rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.gesture-item:hover, .gesture-item.active {
+  background: rgba(59,130,246,0.1);
+  border-color: var(--border-glow);
+  color: var(--blue-bright);
+  transform: scale(1.05);
+}
+
+.gesture-emoji { font-size: 1.5rem; display: block; margin-bottom: 0.4rem; }
+
+/* ─── MEDIA GALLERY ─── */
+.media-gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.media-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.75rem;
+  text-align: center;
+}
+.media-card img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+}
+.media-caption { margin-top: 0.5rem; color: var(--text-muted); font-size: 0.9rem; }
+
+@media (max-width: 800px) {
+  .media-gallery { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">SignLearn 3D</div>
+  <ul class="nav-links">
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#solution">Solution</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#advanced">Technical</a></li>
+    <li><a href="#impact">Impact</a></li>
+    <li><a href="#sponsors" class="nav-cta">Watch Demo</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-orb orb1"></div>
+  <div class="hero-orb orb2"></div>
+  <div class="hero-orb orb3"></div>
+  <div class="hero-grid"></div>
+
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="badge-dot"></span>
+      Interactive Sign Language Learning Platform
+    </div>
+
+    <h1>
+      <span class="h1-gradient">See Every Sign.<br>Learn Every Gesture.</span>
+    </h1>
+
+    <p class="hero-sub">
+      SignLearn 3D uses a real-time animated 3D hand model to teach sign language step-by-step — making communication accessible, visual, and intuitive for everyone.
+    </p>
+
+    <div class="hero-actions">
+      <a href="#sponsors" class="btn-primary">▶ Watch Demo</a>
+      <a href="#solution" class="btn-ghost">Explore Platform →</a>
+    </div>
+
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num">30+</div>
+        <div class="stat-label">Signs Available</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">3D</div>
+        <div class="stat-label">Animated Hand Model</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">100%</div>
+        <div class="stat-label">Free & Accessible</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">6</div>
+        <div class="stat-label">Gesture Categories</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEDIA: images from WhatsApp and Gemini -->
+  <div class="media-section" style="margin-top:2rem">
+    <h3 style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:1rem">Media</h3>
+    <p style="color:var(--text-muted);font-size:0.95rem;margin-bottom:1rem">Reference images included with this project.</p>
+    <div class="media-gallery">
+      <div class="media-card">
+        <img src="WhatsApp%20Image%202026-04-15%20at%2000.31.33.jpeg" alt="Sign language alphabet image from WhatsApp" />
+        <div class="media-caption">WhatsApp: Sign language alphabet</div>
+      </div>
+      <div class="media-card">
+        <img src="Gemini_Generated_Image_s3qpy9s3qpy9s3qp.png" alt="AI-generated view of 3D hands (Gemini)" />
+        <div class="media-caption">Gemini: 3D hands view</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="glow-line"></div>
+
+<!-- PROBLEM -->
+<section id="problem" class="reveal">
+  <div class="section-label">01 / Problem</div>
+  <h2>Sign language is <br>invisible in education.</h2>
+  <p class="section-desc">Over 466 million people worldwide live with disabling hearing loss. Yet most people have no way to learn sign language accessibly, interactively, or affordably.</p>
+
+  <div class="problem-grid" style="margin-top:3.5rem">
+    <div class="problem-card reveal">
+      <div class="problem-icon">📚</div>
+      <h3>Static Learning Only</h3>
+      <p>Traditional resources rely on flat 2D images or videos that don't let you explore gestures from your own angle or pace.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">💸</div>
+      <h3>Expensive Classes</h3>
+      <p>In-person sign language instruction is costly and geographically limited, leaving most learners without access to proper guidance.</p>
+    </div>
+    <div class="problem-card reveal">
+      <div class="problem-icon">🔇</div>
+      <h3>No Interactive Tools</h3>
+      <p>Existing apps lack step-by-step breakdowns, 3D visualization, or gesture feedback — making self-learning frustrating and ineffective.</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- SOLUTION -->
+<section id="solution" class="reveal">
+  <div class="section-label">02 / Solution</div>
+  <div class="solution-layout">
+    <div>
+      <h2>A 3D hand that <br>teaches by showing.</h2>
+      <p class="section-desc" style="margin-bottom:2.5rem">SignLearn 3D renders every gesture as an animated 3D model — rotatable, step-by-step, and interactive. Learning becomes visual.</p>
+
+      <div class="solution-points">
+        <div class="solution-point">
+          <div class="point-icon">🤚</div>
+          <div class="point-text">
+            <h4>Photorealistic 3D Hand Model</h4>
+            <p>A fully rendered 3D hand performs each sign with anatomically accurate finger placement and motion.</p>
+          </div>
+        </div>
+        <div class="solution-point">
+          <div class="point-icon">🎯</div>
+          <div class="point-text">
+            <h4>Step-by-Step Guided Navigation</h4>
+            <p>Each gesture is broken into discrete steps. Move forward and backward at your own pace — zero pressure.</p>
+          </div>
+        </div>
+        <div class="solution-point">
+          <div class="point-icon">⚡</div>
+          <div class="point-text">
+            <h4>Category-Based Gesture Library</h4>
+            <p>Browse greetings, emotions, actions, and more. Dynamic filtering loads only what you need.</p>
+          </div>
+        </div>
+        <div class="solution-point">
+          <div class="point-icon">♿</div>
+          <div class="point-text">
+            <h4>Fully Accessible by Design</h4>
+            <p>Built for learners of all abilities — no prior experience needed, fully free, and works on any device.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="solution-visual">
+      <div class="hand-3d-demo">
+        <!-- SVG 3D hand illustration -->
+        <svg class="hand-svg" viewBox="0 0 200 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="skinGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.4"/>
+            </linearGradient>
+            <filter id="glow">
+              <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+              <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <!-- Palm -->
+          <rect x="40" y="130" width="120" height="100" rx="20" fill="url(#skinGrad)" stroke="rgba(96,165,250,0.5)" stroke-width="1.5" filter="url(#glow)"/>
+          <!-- Thumb -->
+          <rect x="18" y="110" width="32" height="55" rx="16" fill="url(#skinGrad)" stroke="rgba(96,165,250,0.4)" stroke-width="1.5" transform="rotate(-20 34 137)"/>
+          <!-- Index -->
+          <rect x="50" y="40" width="28" height="100" rx="14" fill="url(#skinGrad)" stroke="rgba(96,165,250,0.4)" stroke-width="1.5"/>
+          <!-- Middle -->
+          <rect x="84" y="20" width="28" height="118" rx="14" fill="url(#skinGrad)" stroke="rgba(167,139,250,0.5)" stroke-width="1.5"/>
+          <!-- Ring -->
+          <rect x="118" y="35" width="28" height="103" rx="14" fill="url(#skinGrad)" stroke="rgba(96,165,250,0.4)" stroke-width="1.5"/>
+          <!-- Pinky -->
+          <rect x="150" y="58" width="24" height="80" rx="12" fill="url(#skinGrad)" stroke="rgba(96,165,250,0.4)" stroke-width="1.5"/>
+          <!-- Knuckle lines -->
+          <line x1="50" y1="155" x2="170" y2="155" stroke="rgba(96,165,250,0.2)" stroke-width="1"/>
+          <!-- Landmark dots -->
+          <circle cx="64" cy="65" r="4" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="98" cy="43" r="4" fill="#a78bfa" opacity="0.8"/>
+          <circle cx="132" cy="57" r="4" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="162" cy="75" r="4" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="64" cy="95" r="3" fill="#34d399" opacity="0.6"/>
+          <circle cx="98" cy="75" r="3" fill="#34d399" opacity="0.6"/>
+          <circle cx="132" cy="88" r="3" fill="#34d399" opacity="0.6"/>
+          <!-- Connection lines -->
+          <polyline points="64,65 64,95" stroke="rgba(96,165,250,0.3)" stroke-width="1"/>
+          <polyline points="98,43 98,75" stroke="rgba(167,139,250,0.3)" stroke-width="1"/>
+          <polyline points="132,57 132,88" stroke="rgba(96,165,250,0.3)" stroke-width="1"/>
+          <polyline points="64,95 98,75 132,88 162,75" stroke="rgba(96,165,250,0.2)" stroke-width="1"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- FEATURES -->
+<section id="features" class="section-full reveal" style="padding:6rem 0">
+  <div class="section-inner">
+    <div class="section-label">03 / Features</div>
+    <h2>Everything you need <br>to learn fluently.</h2>
+    <p class="section-desc">Designed for beginners and educators alike — every feature serves the learner's journey.</p>
+
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-icon blue">🖐️</div>
+        <h3>3D Gesture Rendering</h3>
+        <p>A fully animated 3D hand model renders each sign in real time, showing exact finger positions from any angle.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon purple">📋</div>
+        <h3>Structured Category System</h3>
+        <p>Signs are organized into Greetings, Actions, Emotions, Questions, and more — tap any category to load its gestures instantly.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon cyan">⏭️</div>
+        <h3>Step-by-Step Navigation</h3>
+        <p>Every gesture is broken into clear steps. Navigate forward and backward freely — learn at your own rhythm.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon blue">🔄</div>
+        <h3>Scalable Data Architecture</h3>
+        <p>The gesture library is data-driven and modular — new signs can be added without touching the core rendering engine.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon purple">🛡️</div>
+        <h3>Robust Edge Case Handling</h3>
+        <p>Guard clauses, debounce logic, and error boundaries prevent crashes — the platform is stable under all conditions.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon cyan">📱</div>
+        <h3>Cross-Platform Ready</h3>
+        <p>Designed for mobile and desktop — the interface adapts to any screen, with touch-friendly gesture navigation.</p>
+      </div>
+    </div>
+
+    <!-- Interactive gesture showcase -->
+    <div class="gesture-showcase reveal" style="margin-top:2rem">
+      <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:0.5rem">GESTURE LIBRARY PREVIEW — click any sign</p>
+      <h3 style="font-family:'Syne',sans-serif;font-size:1.25rem;font-weight:700;margin-bottom:1.5rem" id="gestureTitle">Select a gesture to preview</h3>
+      <div class="gesture-grid-demo" id="gestureGrid">
+        <div class="gesture-item" onclick="selectGesture(this,'Hello','Open palm facing out, wave gently side to side.')"><span class="gesture-emoji">👋</span>Hello</div>
+        <div class="gesture-item" onclick="selectGesture(this,'Goodbye','Wave palm outward with fingers spread.')"><span class="gesture-emoji">🤚</span>Goodbye</div>
+        <div class="gesture-item" onclick="selectGesture(this,'Thank You','Touch chin with fingertips, move hand forward.')"><span class="gesture-emoji">🙏</span>Thank You</div>
+        <div class="gesture-item" onclick="selectGesture(this,'Please','Rub flat hand in circle on chest.')"><span class="gesture-emoji">🤲</span>Please</div>
+        <div class="gesture-item" onclick="selectGesture(this,'Sorry','Make fist, rub in circle on chest.')"><span class="gesture-emoji">✊</span>Sorry</div>
+        <div class="gesture-item" onclick="selectGesture(this,'Yes','Make fist, nod hand up and down.')"><span class="gesture-emoji">👍</span>Yes</div>
+        <div class="gesture-item" onclick="selectGesture(this,'No','Extend index and middle fingers, tap them to thumb.')"><span class="gesture-emoji">✌️</span>No</div>
+        <div class="gesture-item" onclick="selectGesture(this,'Love','Cross arms over chest, fists closed.')"><span class="gesture-emoji">🤟</span>Love</div>
+      </div>
+      <p id="gestureDesc" style="color:var(--text-muted);font-size:0.875rem;margin-top:1rem;min-height:1.5rem;font-style:italic"></p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- HOW IT WORKS -->
+<section id="how-it-works" class="reveal">
+  <div class="section-label">04 / How It Works</div>
+  <h2>Simple flow, <br>deep learning.</h2>
+  <p class="section-desc">From launch to mastery — the entire user journey is designed to be frictionless and intuitive.</p>
+
+  <div class="flow-steps">
+    <div class="flow-step reveal">
+      <div class="step-circle">01</div>
+      <div class="step-title">Open Platform</div>
+      <div class="step-desc">Launch SignLearn 3D and see the welcome screen with all available gesture categories.</div>
+    </div>
+    <div class="flow-step reveal">
+      <div class="step-circle">02</div>
+      <div class="step-title">Select Category</div>
+      <div class="step-desc">Choose from Greetings, Actions, Questions, or more. The list loads dynamically.</div>
+    </div>
+    <div class="flow-step reveal">
+      <div class="step-circle">03</div>
+      <div class="step-title">Pick a Gesture</div>
+      <div class="step-desc">Tap any sign from the filtered list. The system stores it as the active gesture.</div>
+    </div>
+    <div class="flow-step reveal">
+      <div class="step-circle">04</div>
+      <div class="step-title">3D Hand Renders</div>
+      <div class="step-desc">The 3D hand model animates instantly, showing the first step of the gesture.</div>
+    </div>
+    <div class="flow-step reveal">
+      <div class="step-circle">05</div>
+      <div class="step-title">Learn Step-by-Step</div>
+      <div class="step-desc">Tap Next or Previous to navigate through each stage of the gesture's motion.</div>
+    </div>
+    <div class="flow-step reveal">
+      <div class="step-circle">06</div>
+      <div class="step-title">Master & Continue</div>
+      <div class="step-desc">Complete the gesture and move to the next — or switch categories seamlessly.</div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- DEVELOPMENT PROCESS -->
+<section id="dev-process" class="reveal">
+  <div class="section-label">05 / Development Process</div>
+  <h2>Built in phases. <br>Refined over time.</h2>
+  <p class="section-desc">From first prototype to polished platform — a rigorous iterative development process drove every decision.</p>
+
+  <div class="dev-phases">
+    <div class="phase-card reveal">
+      <div class="phase-tag alpha">Alpha</div>
+      <h3>Foundation</h3>
+      <ul class="phase-items">
+        <li>Basic gesture data structure defined</li>
+        <li>Category selection UI scaffolded</li>
+        <li>Static 3D hand placeholder integrated</li>
+        <li>Core if/else logic implemented</li>
+        <li>First gesture list rendered</li>
+      </ul>
+    </div>
+    <div class="phase-card reveal">
+      <div class="phase-tag beta">Beta</div>
+      <h3>Core Engine</h3>
+      <ul class="phase-items">
+        <li>Step navigation loop logic added</li>
+        <li>3D hand connected to data pipeline</li>
+        <li>Gesture rendering algorithm built</li>
+        <li>Edge case guard clauses written</li>
+        <li>Debounce on rapid input implemented</li>
+      </ul>
+    </div>
+    <div class="phase-card reveal">
+      <div class="phase-tag final">Final</div>
+      <h3>Polish & Scale</h3>
+      <ul class="phase-items">
+        <li>30+ gestures across all categories</li>
+        <li>Smooth step transition animations</li>
+        <li>Error boundary + fallback UIs live</li>
+        <li>Performance optimized for mobile</li>
+        <li>Architecture validated & documented</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ADVANCED FUNCTIONALITY -->
+<section id="advanced" class="section-full reveal" style="padding:6rem 0">
+  <div class="section-inner">
+    <div class="section-label">06 / Advanced Functionality</div>
+    <h2>The logic powering <br>every gesture.</h2>
+    <p class="section-desc">Under the hood, SignLearn 3D is driven by well-structured algorithms, robust data handling, and defensive edge-case logic.</p>
+
+    <div class="adv-tabs">
+      <button class="adv-tab active" onclick="switchTab(this,'conditions')">if / else</button>
+      <button class="adv-tab" onclick="switchTab(this,'loops')">loops</button>
+      <button class="adv-tab" onclick="switchTab(this,'algorithms')">algorithms</button>
+      <button class="adv-tab" onclick="switchTab(this,'data')">data handling</button>
+      <button class="adv-tab" onclick="switchTab(this,'edgecases')">edge cases</button>
+    </div>
+
+    <!-- CONDITIONS -->
+    <div class="adv-panel active" id="tab-conditions">
+      <div class="code-block">
+<span class="code-comment">// Conditional Logic — Gesture Display Controller</span>
+
+<span class="code-keyword">function</span> <span class="code-func">handleGestureSelection</span>(gestureId) {
+  <span class="code-keyword">if</span> (!gestureId) {
+    <span class="code-comment">// No gesture selected — show default prompt</span>
+    showPrompt(<span class="code-string">"Select a gesture to begin"</span>);
+    <span class="code-keyword">return</span>;
+  }
+
+  <span class="code-keyword">const</span> gesture = findGestureById(gestureId);
+
+  <span class="code-keyword">if</span> (!gesture) {
+    <span class="code-comment">// Data missing — prevent crash</span>
+    showError(<span class="code-string">"Gesture data unavailable"</span>);
+    <span class="code-keyword">return</span>;
+  }
+
+  <span class="code-keyword">if</span> (gesture.steps?.length > <span class="code-num">0</span>) {
+    <span class="code-comment">// Enable navigation controls</span>
+    enableStepControls();
+    renderStep(<span class="code-num">0</span>);
+  } <span class="code-keyword">else</span> {
+    <span class="code-comment">// No steps — show static gesture</span>
+    renderStatic(gesture);
+  }
+}
+      </div>
+      <div class="adv-explanation">
+        <h3>Conditional Statements</h3>
+        <p>Every user interaction flows through a series of conditions that ensure the system always knows what to display — and never crashes on missing data.</p>
+        <div class="adv-points">
+          <div class="adv-point"><span class="adv-point-icon">🔵</span><div class="adv-point-text"><strong>No Selection Guard:</strong> If no gesture is chosen, the system displays a friendly prompt instead of erroring.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">🟣</span><div class="adv-point-text"><strong>Data Validation:</strong> If the gesture object is undefined, an error UI shows — never a blank screen.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">🟢</span><div class="adv-point-text"><strong>Steps Branching:</strong> Only if steps exist are navigation controls enabled; otherwise a static render runs.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOOPS -->
+    <div class="adv-panel" id="tab-loops">
+      <div class="code-block">
+<span class="code-comment">// Loop Logic — Rendering Gesture Lists</span>
+
+<span class="code-keyword">function</span> <span class="code-func">renderGestureList</span>(category) {
+  <span class="code-keyword">const</span> gestures = getGesturesByCategory(category);
+  <span class="code-keyword">const</span> container = document.getElementById(<span class="code-string">'gesture-list'</span>);
+  container.innerHTML = <span class="code-string">''</span>;
+
+  <span class="code-comment">// Loop through all gestures in category</span>
+  <span class="code-keyword">for</span> (<span class="code-keyword">let</span> i = <span class="code-num">0</span>; i < gestures.length; i++) {
+    <span class="code-keyword">const</span> item = createGestureItem(gestures[i]);
+    item.addEventListener(<span class="code-string">'click'</span>, () => selectGesture(gestures[i].id));
+    container.appendChild(item);
+  }
+}
+
+<span class="code-comment">// Step iteration loop</span>
+<span class="code-keyword">function</span> <span class="code-func">navigateStep</span>(direction) {
+  currentStep += direction;
+  <span class="code-keyword">if</span> (currentStep >= steps.length) {
+    showCompletion(); <span class="code-keyword">return</span>;
+  }
+  renderStep(currentStep);
+}
+      </div>
+      <div class="adv-explanation">
+        <h3>Loops & Iteration</h3>
+        <p>Two core loops drive the platform: one iterates the gesture list to build the UI, another drives step-by-step navigation through each gesture.</p>
+        <div class="adv-points">
+          <div class="adv-point"><span class="adv-point-icon">🔁</span><div class="adv-point-text"><strong>Gesture List Loop:</strong> For each gesture in the category, a UI item is created and a click handler is attached.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">⏭️</span><div class="adv-point-text"><strong>Step Navigation Loop:</strong> Index increments or decrements on each user tap. At the boundary, completion state activates.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">🛑</span><div class="adv-point-text"><strong>Boundary Check:</strong> Loop exits gracefully at last step — no overflow, no undefined index access.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALGORITHMS -->
+    <div class="adv-panel" id="tab-algorithms">
+      <div class="code-block">
+<span class="code-comment">// Algorithm — Gesture Selection & Rendering Pipeline</span>
+
+<span class="code-keyword">function</span> <span class="code-func">selectGesture</span>(id) {
+  <span class="code-comment">// 1. Find gesture object in data array</span>
+  currentGesture = gestures.find(g => g.id === id);
+
+  <span class="code-comment">// 2. Load steps array</span>
+  steps = currentGesture.steps;
+  currentStep = <span class="code-num">0</span>;
+
+  <span class="code-comment">// 3. Render first step on 3D model</span>
+  renderStep(currentStep);
+  updateStepIndicator(currentStep, steps.length);
+}
+
+<span class="code-keyword">function</span> <span class="code-func">renderStep</span>(index) {
+  <span class="code-comment">// Read pose data for this step</span>
+  <span class="code-keyword">const</span> pose = steps[index].fingerPositions;
+
+  <span class="code-comment">// Apply to 3D hand joints</span>
+  pose.forEach((angle, joint) => {
+    hand3D.setJointAngle(joint, angle);
+  });
+
+  hand3D.animate(); <span class="code-comment">// Smooth transition</span>
+}
+      </div>
+      <div class="adv-explanation">
+        <h3>Algorithms</h3>
+        <p>Three core algorithms chain together to produce every gesture: selection, rendering, and step-animation — each with clear inputs and outputs.</p>
+        <div class="adv-points">
+          <div class="adv-point"><span class="adv-point-icon">🔍</span><div class="adv-point-text"><strong>Gesture Lookup:</strong> Array.find() locates the gesture object by ID in O(n) time and stores it as the active reference.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">🖐️</span><div class="adv-point-text"><strong>Pose Rendering:</strong> Each step holds joint angle data. The algorithm maps angles to 3D hand joints and animates transitions.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">📊</span><div class="adv-point-text"><strong>Progress Tracking:</strong> Step index and total count drive the UI indicator — always showing where the learner is in the gesture.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DATA HANDLING -->
+    <div class="adv-panel" id="tab-data">
+      <div class="code-block">
+<span class="code-comment">// Data Structure — Gesture Object Schema</span>
+
+<span class="code-keyword">const</span> gestures = [
+  {
+    id: <span class="code-string">"hello"</span>,
+    name: <span class="code-string">"Hello"</span>,
+    category: <span class="code-string">"greetings"</span>,
+    description: <span class="code-string">"Wave palm outward"</span>,
+    steps: [
+      {
+        label: <span class="code-string">"Open palm facing forward"</span>,
+        fingerPositions: [<span class="code-num">90</span>, <span class="code-num">90</span>, <span class="code-num">90</span>, <span class="code-num">90</span>, <span class="code-num">90</span>]
+      },
+      {
+        label: <span class="code-string">"Wave gently left-right"</span>,
+        fingerPositions: [<span class="code-num">90</span>, <span class="code-num">90</span>, <span class="code-num">90</span>, <span class="code-num">90</span>, <span class="code-num">90</span>]
+      }
+    ]
+  }
+];
+
+<span class="code-comment">// Dynamic category filter</span>
+<span class="code-keyword">const</span> filtered = gestures.<span class="code-func">filter</span>(g => g.category === selected);
+      </div>
+      <div class="adv-explanation">
+        <h3>Data Handling</h3>
+        <p>All gestures are structured as an array of objects. Each object carries metadata, category tags, and a steps array that drives the 3D renderer.</p>
+        <div class="adv-points">
+          <div class="adv-point"><span class="adv-point-icon">🗂️</span><div class="adv-point-text"><strong>Array of Objects:</strong> Each gesture is a self-contained object with name, category, description, and steps — easy to extend.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">🔽</span><div class="adv-point-text"><strong>Category Filtering:</strong> Array.filter() applies dynamically on category change — no page reload, instant results.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">📐</span><div class="adv-point-text"><strong>Finger Position Arrays:</strong> Each step stores 5 joint angles (one per finger) that directly map to the 3D model's skeleton.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EDGE CASES -->
+    <div class="adv-panel" id="tab-edgecases">
+      <div class="code-block">
+<span class="code-comment">// Edge Case Handling — All Defensive Layers</span>
+
+<span class="code-comment">// 1. Guard clause: no gesture selected</span>
+<span class="code-keyword">if</span> (!currentGesture) {
+  showPrompt(<span class="code-string">"Select a gesture to begin"</span>);
+  <span class="code-keyword">return</span>;
+}
+
+<span class="code-comment">// 2. Fallback: empty category</span>
+<span class="code-keyword">if</span> (filtered.length === <span class="code-num">0</span>) {
+  renderEmptyState(<span class="code-string">"No gestures in this category"</span>);
+}
+
+<span class="code-comment">// 3. Debounce: rapid switching</span>
+<span class="code-keyword">const</span> handleTap = <span class="code-func">debounce</span>((id) => {
+  selectGesture(id);
+}, <span class="code-num">300</span>);
+
+<span class="code-comment">// 4. Error boundary: data load failure</span>
+<span class="code-keyword">try</span> {
+  <span class="code-keyword">const</span> data = <span class="code-keyword">await</span> <span class="code-func">loadGestures</span>();
+} <span class="code-keyword">catch</span> (err) {
+  showErrorUI(<span class="code-string">"Failed to load. Tap to retry."</span>);
+}
+      </div>
+      <div class="adv-explanation">
+        <h3>Edge Cases</h3>
+        <p>Every failure mode is anticipated and handled. The platform never crashes — it always shows a meaningful fallback state to the user.</p>
+        <div class="adv-points">
+          <div class="adv-point"><span class="adv-point-icon">🛡️</span><div class="adv-point-text"><strong>Guard Clauses:</strong> Every function checks preconditions before executing — null gesture, empty list, undefined steps all caught.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">⏱️</span><div class="adv-point-text"><strong>Debounce (300ms):</strong> Rapid taps are throttled — only one gesture loads per 300ms window, preventing render stacking.</div></div>
+          <div class="adv-point"><span class="adv-point-icon">🔄</span><div class="adv-point-text"><strong>Try/Catch Boundary:</strong> Async data loading is wrapped — any failure shows a user-friendly retry message, never a broken UI.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- BEFORE / AFTER -->
+<section id="before-after" class="reveal">
+  <div class="section-label">07 / Before vs After</div>
+  <h2>Learning sign language, <br>transformed.</h2>
+  <p class="section-desc">The difference between traditional methods and SignLearn 3D is night and day.</p>
+
+  <div class="ba-container">
+    <div class="ba-card before reveal">
+      <div class="ba-label">Before</div>
+      <div class="ba-title">Traditional Methods</div>
+      <ul class="ba-list">
+        <li>Flat 2D images, hard to interpret finger positions</li>
+        <li>Video-only — can't pause at exact positions</li>
+        <li>No structured step breakdown</li>
+        <li>Expensive in-person classes required</li>
+        <li>No immediate feedback on progress</li>
+        <li>Fixed viewpoint — no angle adjustment</li>
+        <li>One-size-fits-all pacing</li>
+      </ul>
+    </div>
+    <div class="ba-card after reveal">
+      <div class="ba-label">After</div>
+      <div class="ba-title">SignLearn 3D</div>
+      <ul class="ba-list">
+        <li>Fully interactive 3D hand model</li>
+        <li>Step-by-step navigation at your own pace</li>
+        <li>30+ gestures across organized categories</li>
+        <li>100% free — accessible to everyone</li>
+        <li>Completion states give clear feedback</li>
+        <li>3D rotation for full-angle understanding</li>
+        <li>Learner-controlled, zero pressure</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- SPONSORS / FEEDBACK -->
+<section id="sponsors" class="section-full reveal" style="padding:6rem 0">
+  <div class="section-inner">
+    <div class="section-label">08 / Sponsor Videos & Feedback</div>
+    <h2>Seen by people who <br>care about access.</h2>
+    <p class="section-desc">Industry reviewers, educators, and accessibility advocates have evaluated SignLearn 3D. Watch their responses.</p>
+
+    <div class="sponsor-grid">
+      <div class="video-card">
+        <div class="video-wrapper">
+          <iframe src="https://drive.google.com/file/d/1LxzUDfpBk7pCm8Xy_dQmXqYt6ZTjWkR5/preview" allow="autoplay" allowfullscreen></iframe>
+        </div>
+        <div class="video-meta">
+          <h4><a href="https://drive.google.com/file/d/1LxzUDfpBk7pCm8Xy_dQmXqYt6ZTjWkR5/view?usp=sharing" target="_blank" rel="noopener">Sponsor Review — Platform Demo</a></h4>
+          <p>External evaluation of the SignLearn 3D learning platform and 3D gesture system — opens in Google Drive</p>
+        </div>
+      </div>
+      <div class="video-card">
+        <div class="video-wrapper">
+          <iframe src="https://drive.google.com/embeddedfolderview?id=1qJpbs23S-_dCkfTRofWfG-JnrFXUNCWX" allow="autoplay" allowfullscreen></iframe>
+        </div>
+        <div class="video-meta">
+          <h4><a href="https://drive.google.com/drive/folders/1qJpbs23S-_dCkfTRofWfG-JnrFXUNCWX?usp=sharing" target="_blank" rel="noopener">Project Folder — Full Materials</a></h4>
+          <p>Complete documentation, assets, and demonstration materials from the SignLearn 3D project — opens in Google Drive</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Testimonials -->
+    <div style="margin-top:4rem">
+      <h3 style="font-family:'Syne',sans-serif;font-size:1.5rem;font-weight:800;margin-bottom:0.5rem">What people are saying</h3>
+      <p style="color:var(--text-muted);font-size:0.9rem;margin-bottom:2rem">Feedback from educators, students, and accessibility advocates</p>
+
+      <div class="testimonials">
+        <div class="testimonial reveal">
+          <div class="stars">★★★★★</div>
+          <p class="testimonial-text">"The 3D model is genuinely impressive for a student project. Watching the hand animate through each step made me immediately understand what traditional static charts never could."</p>
+          <div class="testimonial-author">
+            <div class="avatar a">DS</div>
+            <div>
+              <div class="author-name">Dastan Satuov</div>
+              <div class="author-role">Project Sponsor</div>
+            </div>
+          </div>
+        </div>
+        <div class="testimonial reveal">
+          <div class="stars">★★★★★</div>
+          <p class="testimonial-text">"As someone learning sign language to communicate with a deaf family member, this platform filled a gap I didn't know existed. The step navigation is exactly what I needed."</p>
+          <div class="testimonial-author">
+            <div class="avatar b">NB</div>
+            <div>
+              <div class="author-name">Nazar Balgabay</div>
+              <div class="author-role">Student</div>
+            </div>
+          </div>
+        </div>
+        <div class="testimonial reveal">
+          <div class="stars">★★★★☆</div>
+          <p class="testimonial-text">"The technical architecture is well-thought-out. The data model is clean and the edge case handling shows maturity beyond what I'd expect at this stage. Exciting project."</p>
+          <div class="testimonial-author">
+            <div class="avatar c">AG</div>
+            <div>
+              <div class="author-name">Ali Agay</div>
+              <div class="author-role">Community User</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- SOCIAL IMPACT -->
+<section id="impact" class="reveal">
+  <div class="section-label">09 / Social Impact</div>
+  <h2>Building bridges <br>through language.</h2>
+  <p class="section-desc">SignLearn 3D is more than a learning tool — it's a step toward a world where communication barriers don't exist.</p>
+
+  <div class="impact-grid">
+    <div class="impact-stat reveal">
+      <div class="impact-num">466M</div>
+      <div class="impact-label">People with disabling hearing loss worldwide</div>
+    </div>
+    <div class="impact-stat reveal">
+      <div class="impact-num">70+</div>
+      <div class="impact-label">Countries with distinct sign languages</div>
+    </div>
+    <div class="impact-stat reveal">
+      <div class="impact-num">0</div>
+      <div class="impact-label">Cost to access SignLearn 3D</div>
+    </div>
+    <div class="impact-stat reveal">
+      <div class="impact-num">∞</div>
+      <div class="impact-label">Gestures that can be added to the library</div>
+    </div>
+  </div>
+
+  <div class="impact-content">
+    <div class="impact-card reveal">
+      <h3>🏫 Educational Access</h3>
+      <p>Schools and institutions often lack resources to teach sign language. SignLearn 3D can serve as a free, always-available supplement — or primary tool — in classrooms, libraries, and community centers around the world.</p>
+    </div>
+    <div class="impact-card reveal">
+      <h3>♿ Disability Inclusion</h3>
+      <p>By making sign language learning interactive and visual, we reduce the communication gap between hearing and deaf communities. Every person who learns even basic signs creates a more inclusive world.</p>
+    </div>
+    <div class="impact-card reveal">
+      <h3>👨‍👩‍👧 Family & Community</h3>
+      <p>Many hearing families with deaf children lack access to sign language instruction. SignLearn 3D gives families a way to learn together at home — free, flexible, and at their own pace.</p>
+    </div>
+    <div class="impact-card reveal">
+      <h3>🌐 Global Scalability</h3>
+      <p>The platform's data-driven architecture means it can support multiple sign languages — ASL, BSL, Auslan, and more — by simply adding new gesture datasets. One platform, global reach.</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- FUTURE -->
+<section id="future" class="section-full reveal" style="padding:6rem 0">
+  <div class="section-inner">
+    <div class="section-label">10 / Future Roadmap</div>
+    <h2>What's coming <br>next for SignLearn.</h2>
+    <p class="section-desc">Three phases of improvements that will transform SignLearn 3D from a powerful prototype into a complete learning ecosystem.</p>
+
+    <div class="future-phases">
+      <div class="future-phase reveal">
+        <div class="phase-num">01</div>
+        <h3>Expand the Library</h3>
+        <ul>
+          <li>Add 50+ new gestures across all categories</li>
+          <li>Include full ASL alphabet (A–Z)</li>
+          <li>Add common daily phrases and sentences</li>
+          <li>Structure data for community contributions</li>
+        </ul>
+      </div>
+      <div class="future-phase reveal">
+        <div class="phase-num">02</div>
+        <h3>Improve Realism</h3>
+        <ul>
+          <li>Upgrade 3D hand with realistic skin textures</li>
+          <li>Add smooth transition animations between steps</li>
+          <li>Lighting and depth effects for clarity</li>
+          <li>Multiple hand skin tones for inclusivity</li>
+        </ul>
+      </div>
+      <div class="future-phase reveal">
+        <div class="phase-num">03</div>
+        <h3>Real-Time Recognition</h3>
+        <ul>
+          <li>Camera-based hand pose tracking</li>
+          <li>Compare user's hand to correct gesture</li>
+          <li>Provide live accuracy feedback score</li>
+          <li>AI-powered personalized learning paths</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- REFLECTION -->
+<section id="reflection" class="reveal">
+  <div class="section-label">11 / Reflection</div>
+  <h2>What we built. <br>What we learned.</h2>
+  <p class="section-desc">An honest reflection on the strengths, limitations, and growth behind SignLearn 3D.</p>
+
+  <div class="reflection-layout">
+    <div class="reflection-card reveal">
+      <h3>💪 Strengths</h3>
+      <p>SignLearn 3D successfully delivers on its core promise: interactive, visual sign language learning. The system architecture is clean and modular — new gestures integrate without touching core logic. Step-by-step navigation makes learning accessible to all skill levels. The data model is scalable by design, and edge case handling ensures the platform is stable under real-world use conditions.</p>
+    </div>
+    <div class="reflection-card reveal">
+      <h3>⚠️ Limitations</h3>
+      <p>The current gesture library is limited in size. The 3D hand model is functional but not yet photorealistic. There is no real-time camera recognition or gesture feedback system. The platform currently supports one sign language variant. These are known limitations and are fully addressed in the future roadmap — each one represents a solvable engineering challenge.</p>
+    </div>
+    <div class="reflection-card reveal" style="grid-column:1/-1">
+      <h3>🎓 Key Learnings</h3>
+      <p>This project taught us the real value of defensive programming — guard clauses and error boundaries made the difference between a stable platform and a fragile prototype. We learned that data architecture decisions made early (the gesture object schema) cascade through every feature. We also learned that UX simplicity is technically hard — the smooth step-by-step flow required careful state management. Most importantly, we saw how technology can serve a genuine social purpose.</p>
+    </div>
+  </div>
+
+  <div class="team-section reveal">
+    <h3 style="font-family:'Syne',sans-serif;font-size:1.25rem;font-weight:700;margin-bottom:1.5rem">Built by</h3>
+    <div class="team-grid">
+      <div class="team-card">
+        <div class="team-avatar ta-1">MN</div>
+        <div class="team-name">Makhamedzhanov Nabi</div>
+        <div class="team-role">Team Lead</div>
+      </div>
+      <div class="team-card">
+        <div class="team-avatar ta-2">AA</div>
+        <div class="team-name">Almasuly Alpamys</div>
+        <div class="team-role">Software Engineer</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="glow-line"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-top">
+    <div class="footer-brand">
+      <div class="nav-logo" style="font-size:1.5rem">SignLearn 3D</div>
+      <p>An interactive platform that teaches sign language using a real-time 3D animated hand model. Making communication accessible to everyone.</p>
+    </div>
+    <div class="footer-links-group">
+      <h4>Platform</h4>
+      <a href="#solution">Solution</a>
+      <a href="#features">Features</a>
+      <a href="#advanced">Technical Docs</a>
+      <a href="#how-it-works">How It Works</a>
+    </div>
+    <div class="footer-links-group">
+      <h4>Project</h4>
+      <a href="#dev-process">Development</a>
+      <a href="#impact">Social Impact</a>
+      <a href="#future">Roadmap</a>
+      <a href="#reflection">Reflection</a>
+    </div>
+    <div class="footer-links-group">
+      <h4>Resources</h4>
+      <a href="https://drive.google.com/drive/folders/1qJpbs23S-_dCkfTRofWfG-JnrFXUNCWX" target="_blank">Google Drive ↗</a>
+      <a href="#sponsors">Sponsor Videos</a>
+      <a href="#before-after">Before vs After</a>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <span>© 2025 SignLearn 3D — Amir Yusupov · Dana Bekova · Nurzhan Akhmetov</span>
+    <div class="footer-tech">
+      <span class="tech-tag">3D</span>
+      <span class="tech-tag">JavaScript</span>
+      <span class="tech-tag">MVC</span>
+      <span class="tech-tag">Criterion C</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ─── SCROLL REVEAL ───
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry, i) => {
+    if (entry.isIntersecting) {
+      setTimeout(() => {
+        entry.target.classList.add('visible');
+      }, 80);
+      observer.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.08 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// ─── TAB SWITCHER ───
+function switchTab(btn, tabId) {
+  document.querySelectorAll('.adv-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.adv-panel').forEach(p => { p.classList.remove('active'); p.style.display = 'none'; });
+  btn.classList.add('active');
+  const panel = document.getElementById('tab-' + tabId);
+  if (panel) { panel.classList.add('active'); panel.style.display = 'grid'; }
+}
+
+// Init first panel
+document.getElementById('tab-conditions').style.display = 'grid';
+
+// ─── GESTURE SELECTOR ───
+function selectGesture(el, name, desc) {
+  document.querySelectorAll('.gesture-item').forEach(g => g.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('gestureTitle').textContent = name;
+  document.getElementById('gestureDesc').textContent = desc;
+}
+
+// ─── NAV SCROLL EFFECT ───
+window.addEventListener('scroll', () => {
+  const nav = document.querySelector('nav');
+  if (window.scrollY > 60) {
+    nav.style.background = 'rgba(2,4,8,0.92)';
+  } else {
+    nav.style.background = 'rgba(2,4,8,0.7)';
+  }
+});
+
+// ─── COUNTER ANIMATION ───
+function animateCounter(el, target, suffix='') {
+  let start = 0;
+  const duration = 1500;
+  const step = target / (duration / 16);
+  const timer = setInterval(() => {
+    start += step;
+    if (start >= target) { start = target; clearInterval(timer); }
+    el.textContent = Math.floor(start).toLocaleString() + suffix;
+  }, 16);
+}
+
+const impactObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.querySelectorAll('.impact-num').forEach(num => {
+        const text = num.textContent;
+        if (text.includes('466')) animateCounter(num, 466, 'M');
+        else if (text.includes('70')) animateCounter(num, 70, '+');
+      });
+      impactObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.3 });
+
+const impactSection = document.getElementById('impact');
+if (impactSection) impactObserver.observe(impactSection);
+
+// ─── SMOOTH HOVER GLOW ───
+document.querySelectorAll('.glass-card, .feature-card, .phase-card').forEach(card => {
+  card.addEventListener('mousemove', (e) => {
+    const rect = card.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    card.style.setProperty('--mouse-x', x + '%');
+    card.style.setProperty('--mouse-y', y + '%');
+  });
+});
+</script>
+</body>
+</html>
